@@ -1,0 +1,14 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /photos/{category}/{allPaths=**} {
+      // 모든 사용자가 사진을 볼 수 있음
+      allow read: if true;
+      
+      // 관리자만 업로드 및 삭제 가능
+      allow write: if request.auth != null && 
+                   (request.auth.token.email == "dowan0373@gmail.com" && 
+                    request.auth.token.email_verified == true);
+    }
+  }
+}

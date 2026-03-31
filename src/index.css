@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #0047bb;
+  --color-primary-muted: rgba(0, 71, 187, 0.7);
+}

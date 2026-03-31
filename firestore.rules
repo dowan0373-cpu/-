@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (auth.uid)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required, format: email)
+    //   - displayName: string (optional)
+    //   - employeeId: string (required, size < 50)
+    //   - role: string (required, enum: ['admin', 'user', 'guest'])
+    //   - approved: bool (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: posts
+    // Document ID: postId (auto-generated)
+    // Fields:
+    //   - title: string (required, size < 200)
+    //   - content: string (required, size < 10000)
+    //   - authorId: string (optional, immutable)
+    //   - authorName: string (required, size < 50)
+    //   - authorPhone: string (optional, size < 20)
+    //   - category: string (required)
+    //   - createdAt: timestamp (required, immutable)
+    //   - updatedAt: timestamp (required)
+    //   - attachments: list (optional, size < 10)
+    //   - viewCount: number (optional)
+    //
+    // Collection: menus
+    // Document ID: menuId (auto-generated)
+    // Fields:
+    //   - date: string (required, format: YYYY-MM-DD)
+    //   - breakfast: list (optional)
+    //   - lunch: list (optional)
+    //   - dinner: list (optional)
+    //
+    // Collection: photos
+    // Document ID: photoId (auto-generated)
+    // Fields:
+    //   - url: string (required)
+    //   - title: string (required)
+    //   - description: string (optional)
+    //   - category: string (required, enum: ['homepage_hero', 'executives', 'org_chart'])
+    //   - order: number (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "dowan0373@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isApproved() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true || isAdmin());
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Domain Validators
+    
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'employeeId', 'role', 'approved', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.email is string && isValidEmail(data.email) &&
+             data.employeeId is string && data.employeeId.size() > 0 && data.employeeId.size() < 50 &&
+             data.role in ['admin', 'user', 'guest'] &&
+             data.approved is bool &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidPost(data) {
+      return hasOnlyAllowedFields(['title', 'content', 'authorId', 'authorName', 'authorPhone', 'category', 'createdAt', 'updatedAt', 'attachments', 'viewCount']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.content is string && data.content.size() < 10000 &&
+             (data.authorId == null || (data.authorId is string && data.authorId == request.auth.uid)) &&
+             data.authorName is string && data.authorName.size() < 50 &&
+             data.category is string &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && 
+                      request.resource.data.role == 'guest' && request.resource.data.approved == false;
+      allow update: if isAdmin() || (isOwner(userId) && isValidUser(request.resource.data) && 
+                      request.resource.data.role == resource.data.role && 
+                      request.resource.data.approved == resource.data.approved);
+    }
+
+    match /posts/{postId} {
+      allow read: if true;
+      allow create: if (
+        (request.resource.data.category in ['free', 'safety', 'council'] && isValidPost(request.resource.data)) ||
+        (isAdmin() && isValidPost(request.resource.data))
+      );
+      allow update: if (isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid)) && 
+                      isValidPost(request.resource.data) &&
+                      (resource.data.authorId == null || request.resource.data.authorId == resource.data.authorId) &&
+                      request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+    }
+
+    match /menus/{menuId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /photos/{photoId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and permissions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "user", "guest"] },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "approved"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "General post for boards and news",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "attachments": { "type": "array", "items": { "type": "string" } },
+        "viewCount": { "type": "number" }
+      },
+      "required": ["title", "content", "authorId", "category", "createdAt"]
+    },
+    "Menu": {
+      "title": "Menu",
+      "description": "Monthly meal menu",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "breakfast": { "type": "array", "items": { "type": "string" } },
+        "lunch": { "type": "array", "items": { "type": "string" } },
+        "dinner": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["date"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/posts/{postId}": {
+      "schema": "Post",
+      "description": "Posts for all boards"
+    },
+    "/menus/{menuId}": {
+      "schema": "Menu",
+      "description": "Meal menus"
+    }
+  }
+}
